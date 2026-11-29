@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from langchain_community.vectorstores import FAISS
-from langchain_community.embeddings import HuggingFaceEmbeddings
+from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_groq import ChatGroq
 from langchain_classic.chains import RetrievalQA
 from langchain_core.prompts import PromptTemplate
@@ -30,7 +30,8 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "http://localhost:5173"
+        "http://localhost:5173",
+        "https://kubernetes-ai-assistant.onrender.com"
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -48,7 +49,7 @@ class Question(BaseModel):
 
 
 # -----------------------------
-# Global chatbot instance
+# Global chatbot
 # -----------------------------
 
 qa = None
@@ -65,7 +66,10 @@ def load_chatbot():
 
 
     embeddings = HuggingFaceEmbeddings(
-        model_name="all-MiniLM-L6-v2"
+        model_name="sentence-transformers/all-MiniLM-L6-v2",
+        model_kwargs={
+            "device": "cpu"
+        }
     )
 
 
@@ -79,7 +83,7 @@ def load_chatbot():
     )
 
 
-    print("STEP 3: FAISS vector database loaded")
+    print("STEP 3: FAISS loaded")
 
 
     retriever = db.as_retriever(
@@ -98,7 +102,7 @@ def load_chatbot():
     )
 
 
-    print("STEP 5: Groq model initialized")
+    print("STEP 5: Groq initialized")
 
 
     prompt = PromptTemplate(
@@ -115,36 +119,29 @@ Follow this structure:
 
 Explain the issue clearly.
 
-
 ## Root Cause
 
 Explain possible causes.
 
-
 ## Recommended Commands
 
 Explain useful Kubernetes commands.
-
-Do not repeat commands separately because the application extracts them.
-
+The application extracts commands separately.
 
 ## Resolution
 
 Give practical fixes.
 
-
 Rules:
 
 - Use real Kubernetes knowledge.
-- Do not invent Kubernetes resources.
+- Do not invent resources.
 - Use markdown formatting.
 - Keep answers practical.
-
 
 Context:
 
 {context}
-
 
 Question:
 
@@ -156,7 +153,6 @@ Question:
             "context",
             "question"
         ]
-
     )
 
 
@@ -201,7 +197,7 @@ def home():
 
 
 # -----------------------------
-# Ask Endpoint
+# Ask
 # -----------------------------
 
 @app.post("/ask")
@@ -240,9 +236,6 @@ def ask(question: Question):
         )
 
 
-        # -----------------------------
-        # Extract kubectl commands
-        # -----------------------------
 
         commands = re.findall(
             r"kubectl\s+[^\n`]+",
@@ -262,15 +255,10 @@ def ask(question: Question):
 
 
 
-        # -----------------------------
-        # Severity
-        # -----------------------------
-
         severity = "healthy"
 
 
         warning_words = [
-
             "error",
             "failed",
             "crash",
@@ -278,7 +266,6 @@ def ask(question: Question):
             "warning",
             "oom",
             "failure"
-
         ]
 
 
@@ -295,10 +282,6 @@ def ask(question: Question):
 
 
 
-        # -----------------------------
-        # Sources
-        # -----------------------------
-
         sources = []
 
 
@@ -312,7 +295,6 @@ def ask(question: Question):
             sources.append(
                 os.path.basename(source)
             )
-
 
 
         sources = list(
@@ -335,10 +317,7 @@ def ask(question: Question):
 
 
 
-
-
     except Exception as e:
-
 
         print("KUBEGPT ERROR")
 
@@ -347,11 +326,9 @@ def ask(question: Question):
 
         return {
 
-            "answer":
-            f"❌ KubeGPT Error: {str(e)}",
+            "answer": f"❌ KubeGPT Error: {str(e)}",
 
-            "severity":
-            "warning",
+            "severity": "warning",
 
             "commands": [],
 
