@@ -1,18 +1,25 @@
 import os
 import re
+import traceback
+
 from dotenv import load_dotenv
 
 load_dotenv()
+
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+
 from langchain_community.vectorstores import FAISS
 from langchain_community.embeddings import HuggingFaceEmbeddings
+
 from langchain_groq import ChatGroq
+
 from langchain_classic.chains import RetrievalQA
 from langchain_core.prompts import PromptTemplate
+
 
 
 app = FastAPI(
@@ -21,66 +28,110 @@ app = FastAPI(
 )
 
 
+
 # -----------------------------
 # CORS
 # -----------------------------
 
 app.add_middleware(
+
     CORSMiddleware,
+
     allow_origins=[
-        "http://localhost:5173",
-        "https://your-vercel-app.vercel.app"
+
+        "http://localhost:5173"
+
     ],
+
     allow_credentials=True,
+
     allow_methods=["*"],
+
     allow_headers=["*"],
+
 )
+
+
+
 
 
 # -----------------------------
 # Request Model
 # -----------------------------
 
+
 class Question(BaseModel):
+
     question: str
 
 
 
+
+
+
 # -----------------------------
-# Load KubeGPT
+# Lazy chatbot loading
 # -----------------------------
+
+
+qa = None
+
+
+
+
 
 def load_chatbot():
 
+
+    print("Loading KubeGPT...")
+
+
+
     embeddings = HuggingFaceEmbeddings(
-    model_name="sentence-transformers/all-MiniLM-L6-v2",
-    model_kwargs={
-        "device": "cpu"
-    },
-    encode_kwargs={
-        "normalize_embeddings": True
-    }
-)
+
+        model_name="all-MiniLM-L6-v2"
+
+    )
+
+
 
 
     db = FAISS.load_local(
+
         "../vector_db",
+
         embeddings,
+
         allow_dangerous_deserialization=True
+
     )
+
+
 
 
     retriever = db.as_retriever(
+
         search_kwargs={
-            "k": 4
+
+            "k":4
+
         }
+
     )
+
+
 
 
     llm = ChatGroq(
+
         model="openai/gpt-oss-20b",
+
         temperature=0
+
     )
+
+
+
 
 
     prompt = PromptTemplate(
@@ -89,9 +140,9 @@ def load_chatbot():
 
 You are KubeGPT, an expert Kubernetes troubleshooting assistant.
 
-Answer the Kubernetes question using the provided context.
+Answer using the provided Kubernetes knowledge.
 
-Follow this structure:
+Structure:
 
 ## Diagnosis
 
@@ -105,10 +156,8 @@ Explain possible causes.
 
 ## Recommended Commands
 
-Explain what type of Kubernetes troubleshooting commands are useful.
-
-Do not write actual kubectl commands in this section.
-The application will display commands separately.
+Explain useful kubectl commands.
+Do not repeat commands here because the application extracts them separately.
 
 
 ## Resolution
@@ -119,12 +168,9 @@ Give practical fixes.
 Rules:
 
 - Use real Kubernetes knowledge.
-- Do not invent Kubernetes resources.
-- Keep answers practical and concise.
+- Do not invent commands.
 - Use markdown formatting.
-- Only use code blocks for YAML or configuration examples.
-- Do not put kubectl commands inside explanations.
-- Do not put single Kubernetes terms or status names inside code blocks.
+- Be concise and practical.
 
 
 Context:
@@ -139,21 +185,29 @@ Question:
 """,
 
         input_variables=[
+
             "context",
+
             "question"
+
         ]
 
     )
 
 
-    qa = RetrievalQA.from_chain_type(
+
+
+
+    qa_chain = RetrievalQA.from_chain_type(
 
         llm=llm,
 
         retriever=retriever,
 
         chain_type_kwargs={
+
             "prompt": prompt
+
         },
 
         return_source_documents=True
@@ -161,11 +215,16 @@ Question:
     )
 
 
-    return qa
+
+    print("KubeGPT loaded successfully")
 
 
 
-qa = None
+    return qa_chain
+
+
+
+
 
 
 
@@ -173,12 +232,20 @@ qa = None
 # Health Check
 # -----------------------------
 
+
 @app.get("/")
+
 def home():
 
     return {
-        "message": "KubeGPT API is running 🚀"
+
+        "message":"KubeGPT API is running 🚀"
+
     }
+
+
+
+
 
 
 
@@ -186,88 +253,138 @@ def home():
 # Ask Endpoint
 # -----------------------------
 
+
 @app.post("/ask")
+
 def ask(question: Question):
 
+
+    global qa
+
+
+
     try:
-        global qa
+
+
+        print(
+            "Question received:",
+            question.question
+        )
+
+
+
         if qa is None:
+
             qa = load_chatbot()
-            response = qa.invoke(
-                question.question
-                )
+
+
+
+
+
+        response = qa.invoke(
+
+            question.question
+
+        )
+
 
 
         answer = response["result"]
 
 
+
+
         source_documents = response.get(
+
             "source_documents",
+
             []
+
         )
 
 
-        # Remove kubectl code blocks from markdown response
-        answer = re.sub(
-            r"```(bash|shell)?\s*kubectl.*?```",
-            "",
-            answer,
-            flags=re.DOTALL
-        )
+
 
 
         # -----------------------------
-        # Extract kubectl commands
+        # Extract commands
         # -----------------------------
+
 
         commands = re.findall(
+
             r"kubectl\s+[^\n`]+",
-            response["result"]
+
+            answer
+
         )
+
 
 
         commands = [
-            cmd.strip()
-            for cmd in commands
-            if len(cmd.strip()) > 10
+
+            c.strip()
+
+            for c in commands
+
         ]
 
 
+
         commands = list(
+
             dict.fromkeys(commands)
+
         )
 
 
 
+
+
+
         # -----------------------------
-        # Severity Detection
+        # Severity
         # -----------------------------
 
+
         severity = "healthy"
+
 
 
         warning_words = [
 
             "error",
+
             "failed",
+
             "crash",
+
             "crashloopbackoff",
+
             "warning",
+
             "oom",
+
             "failure"
 
         ]
 
 
+
         lower_answer = answer.lower()
+
 
 
         for word in warning_words:
 
+
             if word in lower_answer:
 
-                severity = "warning"
+                severity="warning"
+
                 break
+
+
 
 
 
@@ -275,49 +392,89 @@ def ask(question: Question):
         # Sources
         # -----------------------------
 
-        sources = []
+
+        sources=[]
+
 
 
         for doc in source_documents:
 
+
             source = doc.metadata.get(
+
                 "source",
+
                 "Kubernetes Knowledge Base"
+
             )
+
 
             sources.append(
+
                 os.path.basename(source)
+
             )
 
 
-        sources = list(
+
+        sources=list(
+
             dict.fromkeys(sources)
+
         )
+
+
+
+
 
 
         return {
 
+
             "answer": answer,
+
 
             "severity": severity,
 
+
             "commands": commands,
 
+
             "sources": sources
+
 
         }
 
 
+
+
+
     except Exception as e:
+
+
+        print("KubeGPT ERROR")
+
+        traceback.print_exc()
+
+
 
         return {
 
-            "answer": f"❌ KubeGPT Error: {str(e)}",
 
-            "severity": "warning",
+            "answer":
 
-            "commands": [],
+            f"❌ KubeGPT Error: {str(e)}",
 
-            "sources": []
+
+            "severity":
+
+            "warning",
+
+
+            "commands":[],
+
+
+            "sources":[]
+
 
         }
