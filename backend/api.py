@@ -1,5 +1,8 @@
 import os
 import re
+from dotenv import load_dotenv
+
+load_dotenv()
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -7,17 +10,15 @@ from pydantic import BaseModel
 
 from langchain_community.vectorstores import FAISS
 from langchain_community.embeddings import HuggingFaceEmbeddings
-from langchain_ollama import OllamaLLM
+from langchain_groq import ChatGroq
 from langchain_classic.chains import RetrievalQA
 from langchain_core.prompts import PromptTemplate
-
 
 
 app = FastAPI(
     title="KubeGPT API",
     description="AI Kubernetes Troubleshooting Assistant"
 )
-
 
 
 # -----------------------------
@@ -33,16 +34,12 @@ app.add_middleware(
 )
 
 
-
 # -----------------------------
 # Request Model
 # -----------------------------
 
 class Question(BaseModel):
-
     question: str
-
-
 
 
 
@@ -57,7 +54,6 @@ def load_chatbot():
     )
 
 
-
     db = FAISS.load_local(
         "../vector_db",
         embeddings,
@@ -65,19 +61,17 @@ def load_chatbot():
     )
 
 
-
     retriever = db.as_retriever(
         search_kwargs={
-            "k":4
+            "k": 4
         }
     )
 
 
-
-    llm = OllamaLLM(
-        model="llama3.2"
+    llm = ChatGroq(
+        model="openai/gpt-oss-20b",
+        temperature=0
     )
-
 
 
     prompt = PromptTemplate(
@@ -102,11 +96,10 @@ Explain possible causes.
 
 ## Recommended Commands
 
-Explain which Kubernetes commands are useful for troubleshooting.
+Explain what type of Kubernetes troubleshooting commands are useful.
 
-Important:
-- Do not repeat kubectl commands in this section.
-- The application will display commands separately.
+Do not write actual kubectl commands in this section.
+The application will display commands separately.
 
 
 ## Resolution
@@ -118,9 +111,11 @@ Rules:
 
 - Use real Kubernetes knowledge.
 - Do not invent Kubernetes resources.
-- Keep answers practical.
+- Keep answers practical and concise.
 - Use markdown formatting.
-- Any kubectl commands should be written clearly.
+- Only use code blocks for YAML or configuration examples.
+- Do not put kubectl commands inside explanations.
+- Do not put single Kubernetes terms or status names inside code blocks.
 
 
 Context:
@@ -142,7 +137,6 @@ Question:
     )
 
 
-
     qa = RetrievalQA.from_chain_type(
 
         llm=llm,
@@ -150,7 +144,7 @@ Question:
         retriever=retriever,
 
         chain_type_kwargs={
-            "prompt":prompt
+            "prompt": prompt
         },
 
         return_source_documents=True
@@ -158,16 +152,11 @@ Question:
     )
 
 
-
     return qa
 
 
 
-
-
 qa = load_chatbot()
-
-
 
 
 
@@ -179,25 +168,19 @@ qa = load_chatbot()
 def home():
 
     return {
-
-        "message":
-        "KubeGPT API is running 🚀"
-
+        "message": "KubeGPT API is running 🚀"
     }
 
 
 
-
-
 # -----------------------------
-# Ask
+# Ask Endpoint
 # -----------------------------
 
 @app.post("/ask")
 def ask(question: Question):
 
     try:
-
 
         response = qa.invoke(
             question.question
@@ -213,26 +196,29 @@ def ask(question: Question):
         )
 
 
+        # Remove kubectl code blocks from markdown response
+        answer = re.sub(
+            r"```(bash|shell)?\s*kubectl.*?```",
+            "",
+            answer,
+            flags=re.DOTALL
+        )
+
 
         # -----------------------------
         # Extract kubectl commands
         # -----------------------------
 
         commands = re.findall(
-
             r"kubectl\s+[^\n`]+",
-
-            answer
-
+            response["result"]
         )
 
 
         commands = [
-
             cmd.strip()
-
             for cmd in commands
-
+            if len(cmd.strip()) > 10
         ]
 
 
@@ -242,10 +228,8 @@ def ask(question: Question):
 
 
 
-
-
         # -----------------------------
-        # Severity
+        # Severity Detection
         # -----------------------------
 
         severity = "healthy"
@@ -267,21 +251,17 @@ def ask(question: Question):
         lower_answer = answer.lower()
 
 
-
         for word in warning_words:
 
             if word in lower_answer:
 
-                severity="warning"
-
+                severity = "warning"
                 break
 
 
 
-
-
         # -----------------------------
-        # Clean Sources
+        # Sources
         # -----------------------------
 
         sources = []
@@ -289,17 +269,14 @@ def ask(question: Question):
 
         for doc in source_documents:
 
-
             source = doc.metadata.get(
                 "source",
                 "Kubernetes Knowledge Base"
             )
 
-
             sources.append(
                 os.path.basename(source)
             )
-
 
 
         sources = list(
@@ -307,37 +284,29 @@ def ask(question: Question):
         )
 
 
-
-
-
         return {
 
-            "answer":answer,
+            "answer": answer,
 
-            "severity":severity,
+            "severity": severity,
 
-            "commands":commands,
+            "commands": commands,
 
-            "sources":sources
+            "sources": sources
 
         }
 
 
-
-
     except Exception as e:
-
 
         return {
 
-            "answer":
-            f"❌ KubeGPT Error: {str(e)}",
+            "answer": f"❌ KubeGPT Error: {str(e)}",
 
-            "severity":
-            "warning",
+            "severity": "warning",
 
-            "commands":[],
+            "commands": [],
 
-            "sources":[]
+            "sources": []
 
         }

@@ -89,6 +89,11 @@ function Message({ message }) {
                   code({ inline, children }) {
 
 
+                    const value = String(children).trim();
+
+
+
+                    // Inline code
                     if (inline) {
 
                       return (
@@ -104,18 +109,37 @@ function Message({ message }) {
                     }
 
 
+
+                    // Only kubectl commands get copy button
+                    if (value.startsWith("kubectl")) {
+
+                      return (
+
+                        <CodeBlock
+                          code={value}
+                        />
+
+                      );
+
+                    }
+
+
+
+                    // Normal markdown code blocks
                     return (
 
-                      <CodeBlock
+                      <pre>
 
-                        code={
-                          String(children)
-                            .replace(/\n$/, "")
-                        }
+                        <code>
 
-                      />
+                          {children}
+
+                        </code>
+
+                      </pre>
 
                     );
+
 
                   }
 
@@ -140,32 +164,44 @@ function Message({ message }) {
 
 
 
-{
-message.commands &&
-message.commands.length > 0 &&
 
-<div className="commands-section">
+        {
+          message.commands &&
+          message.commands.length > 0 &&
 
-<h3>
-🛠 Recommended Commands
-</h3>
+          <div className="commands-section">
 
 
-{
-message.commands.map((cmd,index)=>(
+            <h3>
+              🛠 Recommended Commands
+            </h3>
 
-<CodeBlock
-key={index}
-code={cmd}
-/>
 
-))
 
-}
+            {
+              message.commands.map((cmd, index) => (
 
-</div>
+                <CodeBlock
 
-}
+                  key={index}
+
+                  code={cmd}
+
+                />
+
+              ))
+
+            }
+
+
+          </div>
+
+        }
+
+
+
+
+
         {
           message.sources &&
 
