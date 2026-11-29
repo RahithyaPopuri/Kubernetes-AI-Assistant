@@ -7,6 +7,7 @@ import "./App.css";
 
 function App() {
 
+
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState([]);
   const [history, setHistory] = useState([]);
@@ -15,10 +16,11 @@ function App() {
   const bottomRef = useRef(null);
 
 
+
   useEffect(() => {
 
     bottomRef.current?.scrollIntoView({
-      behavior:"smooth"
+      behavior: "smooth"
     });
 
   }, [messages, loading]);
@@ -26,70 +28,112 @@ function App() {
 
 
 
+
   async function askQuestion(customQuestion) {
+
 
     const query = customQuestion || question;
 
-    if(!query.trim()) return;
+
+    if (!query.trim()) return;
+
 
 
     setMessages(prev => [
       ...prev,
       {
-        role:"user",
-        text:query
+        role: "user",
+        text: query
       }
     ]);
 
 
+
     setQuestion("");
+
     setLoading(true);
 
 
 
     try {
 
+
       const response = await axios.post(
-        "http://127.0.0.1:8000/ask",
+
+        "https://kubernetes-ai-assistant.onrender.com/ask",
+
         {
-          question:query
+          question: query
         }
+
       );
 
 
+
       setMessages(prev => [
+
         ...prev,
+
         {
-          role:"bot",
-          text:response.data.answer,
-          severity:response.data.severity,
-          commands:response.data.commands,
-          sources:response.data.sources
+          role: "bot",
+
+          text: response.data.answer,
+
+          severity: response.data.severity,
+
+          commands: response.data.commands,
+
+          sources: response.data.sources
+
         }
+
       ]);
+
 
 
     }
 
 
-    catch(error){
+
+    catch(error) {
+
+
+      console.error(
+        "KubeGPT Error:",
+        error
+      );
+
+
 
       setMessages(prev => [
+
         ...prev,
+
         {
-          role:"bot",
+
+          role: "bot",
+
           text:
-          "❌ Unable to connect to KubeGPT backend. Please check FastAPI and Ollama are running.",
-          severity:"warning",
-          commands:[],
-          sources:[]
+            "❌ Unable to connect to KubeGPT backend.",
+
+          severity:
+            "warning",
+
+          commands: [],
+
+          sources: []
+
         }
+
       ]);
 
+
     }
+
 
 
     setLoading(false);
+
 
   }
 
@@ -99,16 +143,24 @@ function App() {
 
   function newChat(){
 
+
     if(messages.length){
 
-      setHistory(prev=>[
+
+      setHistory(prev => [
+
         ...prev,
+
         messages[0].text
+
       ]);
+
 
     }
 
+
     setMessages([]);
+
 
   }
 
@@ -116,333 +168,440 @@ function App() {
 
 
 
-return (
 
-<div className="layout">
+  return (
 
+    <div className="layout">
 
 
-<div className="sidebar">
 
 
-<div className="brand">
 
+      {/* SIDEBAR */}
 
-<div className="brand-logo">
-✦
-</div>
+      <div className="sidebar">
 
 
 
-<div className="brand-text">
+        <div className="brand">
 
-<h1>
-KubeGPT
-</h1>
 
+          <div className="brand-logo">
 
-<span>
-AI Cluster Brain
-</span>
+            ✦
 
+          </div>
 
-</div>
 
 
-</div>
+          <div className="brand-text">
 
+            <h1>
+              KubeGPT
+            </h1>
 
 
+            <span>
+              AI Cluster Brain
+            </span>
 
 
-<button
-className="new-chat"
-onClick={newChat}
->
+          </div>
 
-<Plus size={18}/>
 
-New Chat
+        </div>
 
-</button>
 
 
 
 
+        <button
 
-<h3>
-History
-</h3>
+          className="new-chat"
 
+          onClick={newChat}
 
-{
-history.map((item,index)=>(
+        >
 
-<div
-className="history-item"
-key={index}
->
+          <Plus size={18}/>
 
-{item.slice(0,35)}
+          New Chat
 
-</div>
 
-))
-}
+        </button>
 
 
 
 
 
-<h3>
-Quick Diagnostics
-</h3>
+        <h3>
+          History
+        </h3>
 
 
-<button
-className="suggestion"
-onClick={()=>askQuestion("What is CrashLoopBackOff?")}
->
-🔥 CrashLoopBackOff
-</button>
 
+        {
+          history.map((item,index)=>(
 
-<button
-className="suggestion"
-onClick={()=>askQuestion("What is ImagePullBackOff?")}
->
-📦 ImagePullBackOff
-</button>
+            <div
 
+              className="history-item"
 
-<button
-className="suggestion"
-onClick={()=>askQuestion("Explain Kubernetes liveness and readiness probes")}
->
-❤️ Health Probes
-</button>
+              key={index}
 
+            >
 
-<button
-className="suggestion"
-onClick={()=>askQuestion("How to debug Kubernetes pods?")}
->
-⚙ Pod Debugging
-</button>
+              {item.slice(0,35)}
 
+            </div>
 
-</div>
+          ))
+        }
 
 
 
 
 
+        <h3>
+          Quick Diagnostics
+        </h3>
 
-<div className="app">
 
 
 
-<div className="header">
+        <button
 
+          className="suggestion"
 
-<Bot size={30}/>
+          onClick={() =>
+            askQuestion(
+              "What is CrashLoopBackOff?"
+            )
+          }
 
+        >
 
-<div>
+          🔥 CrashLoopBackOff
 
-<h1>
-Kubernetes Assistant
-</h1>
+        </button>
 
 
-<p>
-AI powered cluster troubleshooting
-</p>
 
 
-</div>
+        <button
 
+          className="suggestion"
 
-</div>
+          onClick={() =>
+            askQuestion(
+              "Explain Kubernetes liveness and readiness probes"
+            )
+          }
 
+        >
 
+          ❤️ Health Probes
 
+        </button>
 
 
 
-<div className="chat">
 
 
+        <button
 
-{
-messages.length===0 &&
+          className="suggestion"
 
-<div className="welcome">
+          onClick={() =>
+            askQuestion(
+              "How to debug Kubernetes pods?"
+            )
+          }
 
+        >
 
-<div className="logo-glow">
+          ⚙ Pod Debugging
 
-✦
+        </button>
 
-</div>
 
 
+      </div>
 
-<h1>
-KubeGPT
-</h1>
 
 
-<h2>
-AI-powered Kubernetes Troubleshooting Assistant
-</h2>
 
 
 
-<p>
-Ask about pods, deployments, services,
-networking, or cluster failures.
 
-</p>
+      {/* MAIN */}
 
 
-<div className="cards">
+      <div className="app">
 
 
-<button
-onClick={()=>askQuestion("What is CrashLoopBackOff?")}
->
-🔥 CrashLoopBackOff
-</button>
 
+        <div className="header">
 
-<button
-onClick={()=>askQuestion("What is ImagePullBackOff?")}
->
-📦 ImagePullBackOff
-</button>
 
+          <Bot size={30}/>
 
-<button
-onClick={()=>askQuestion("Explain Kubernetes Pods")}
->
-🚀 Pods
-</button>
 
 
-<button
-onClick={()=>askQuestion("Explain Kubernetes Deployments")}
->
-📋 Deployments
-</button>
+          <div>
 
+            <h1>
+              Kubernetes Assistant
+            </h1>
 
-<button
-onClick={()=>askQuestion("Explain Kubernetes Services")}
->
-🌐 Services
-</button>
 
+            <p>
+              AI powered cluster troubleshooting
+            </p>
 
-<button
-onClick={()=>askQuestion("How to debug Kubernetes pods?")}
->
-🛠 Debug Pods
-</button>
 
+          </div>
 
-</div>
 
 
-</div>
+        </div>
 
-}
 
 
 
 
-{
-messages.map((message,index)=>(
 
-<Message
-key={index}
-message={message}
-/>
 
-))
-}
+        <div className="chat">
 
 
 
+          {
+            messages.length === 0 &&
 
-{
-loading &&
 
-<div className="typing">
+            <div className="welcome">
 
-✦ KubeGPT is analyzing...
 
-</div>
+              <div className="logo-glow">
 
-}
+                ✦
 
+              </div>
 
 
 
-<div ref={bottomRef}/>
 
+              <h1>
+                KubeGPT
+              </h1>
 
-</div>
 
 
+              <h2>
+                Your AI Kubernetes Copilot
+              </h2>
 
 
 
 
+              <p>
 
-<div className="input-area">
+                Diagnose cluster problems,
+                understand failures,
+                and fix Kubernetes issues faster.
 
+              </p>
 
-<input
 
-value={question}
 
-placeholder="Ask Kubernetes question..."
 
-onChange={(e)=>setQuestion(e.target.value)}
 
-onKeyDown={(e)=>{
+              <div className="cards">
 
-if(e.key==="Enter")
-askQuestion();
 
-}}
 
-/>
+                <button
 
+                  onClick={() =>
+                    askQuestion(
+                      "What is CrashLoopBackOff?"
+                    )
+                  }
 
+                >
 
-<button
-onClick={()=>askQuestion()}
->
+                  🔥 CrashLoopBackOff
 
-<Send size={22}/>
+                </button>
 
-</button>
 
 
-</div>
 
+                <button
 
+                  onClick={() =>
+                    askQuestion(
+                      "Explain Kubernetes Pods"
+                    )
+                  }
 
+                >
 
-</div>
+                  🚀 Pods
 
+                </button>
 
-</div>
 
 
-);
+
+                <button
+
+                  onClick={() =>
+                    askQuestion(
+                      "Explain Kubernetes Services"
+                    )
+                  }
+
+                >
+
+                  🌐 Services
+
+                </button>
+
+
+
+
+              </div>
+
+
+
+            </div>
+
+          }
+
+
+
+
+
+          {
+            messages.map((message,index)=>(
+
+
+              <Message
+
+                key={index}
+
+                message={message}
+
+              />
+
+
+            ))
+          }
+
+
+
+
+
+
+          {
+            loading &&
+
+
+            <div className="typing">
+
+              ✦ KubeGPT is analyzing...
+
+            </div>
+
+
+          }
+
+
+
+
+
+
+          <div ref={bottomRef}/>
+
+
+
+        </div>
+
+
+
+
+
+
+
+
+        <div className="input-area">
+
+
+
+          <input
+
+
+            value={question}
+
+
+            placeholder="Ask Kubernetes question..."
+
+
+            onChange={(e)=>
+              setQuestion(e.target.value)
+            }
+
+
+
+            onKeyDown={(e)=>{
+
+
+              if(e.key === "Enter")
+
+                askQuestion();
+
+
+            }}
+
+
+          />
+
+
+
+
+
+          <button
+
+            onClick={() =>
+              askQuestion()
+            }
+
+          >
+
+            <Send size={22}/>
+
+
+          </button>
+
+
+
+        </div>
+
+
+
+
+
+      </div>
+
+
+
+
+    </div>
+
+
+  );
 
 
 }
