@@ -18,6 +18,7 @@ from langchain_core.prompts import PromptTemplate
 
 
 app = FastAPI(
+    print("KubeGPT API STARTED")
     title="KubeGPT API",
     description="AI Kubernetes Troubleshooting Assistant"
 )
@@ -202,7 +203,7 @@ def home():
 
 @app.post("/ask")
 def ask(question: Question):
-
+    print("ASK ENDPOINT ENTERED")
     global qa
 
 

@@ -19,8 +19,7 @@ dist/
 *.log
 
 
-# Vector database
-vector_db/
+
 
 
 # OS
