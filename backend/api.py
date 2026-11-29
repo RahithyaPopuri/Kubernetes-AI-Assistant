@@ -50,8 +50,14 @@ class Question(BaseModel):
 def load_chatbot():
 
     embeddings = HuggingFaceEmbeddings(
-        model_name="all-MiniLM-L6-v2"
-    )
+    model_name="sentence-transformers/all-MiniLM-L6-v2",
+    model_kwargs={
+        "device": "cpu"
+    },
+    encode_kwargs={
+        "normalize_embeddings": True
+    }
+)
 
 
     db = FAISS.load_local(
@@ -156,7 +162,7 @@ Question:
 
 
 
-qa = load_chatbot()
+qa = None
 
 
 
@@ -181,10 +187,12 @@ def home():
 def ask(question: Question):
 
     try:
-
-        response = qa.invoke(
-            question.question
-        )
+        global qa
+        if qa is None:
+            qa = load_chatbot()
+            response = qa.invoke(
+                question.question
+                )
 
 
         answer = response["result"]
