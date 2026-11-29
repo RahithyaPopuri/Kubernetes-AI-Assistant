@@ -17,3 +17,4 @@ python-multipart
 langchain-groq
 python-dotenv
 sentence-transformers
+langchain-huggingface
