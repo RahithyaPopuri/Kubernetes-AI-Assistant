@@ -18,10 +18,11 @@ from langchain_core.prompts import PromptTemplate
 
 
 app = FastAPI(
-    print("KubeGPT API STARTED")
     title="KubeGPT API",
     description="AI Kubernetes Troubleshooting Assistant"
 )
+
+print("KubeGPT API STARTED")
 
 
 # -----------------------------
