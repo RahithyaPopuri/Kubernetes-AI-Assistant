@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+.env
+
+
+# Node
+node_modules/
+dist/
+
+
+# IDE
+.vscode/
+.idea/
+
+
+# Logs
+*.log
+
+
+# Vector database
+vector_db/
+
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,11 @@
+langchain
+langchain-community
+google-generativeai
+faiss-cpu
+streamlit
+fastapi
+uvicorn
+python-dotenv
+pypdf
+kubernetes
+pyyaml
